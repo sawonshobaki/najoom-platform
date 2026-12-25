@@ -3,9 +3,10 @@ import { Prisma } from "@/generated/prisma/client";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), student: vi.fn(), transaction: vi.fn(),
   assessment: vi.fn(), existing: vi.fn(), createAttempt: vi.fn(), snapshot: vi.fn(), findAttempt: vi.fn(), upsert: vi.fn(),
-  lock: vi.fn(), updateAnswer: vi.fn(), updateAttempt: vi.fn() }));
+  refreshMastery: vi.fn(), lock: vi.fn(), updateAnswer: vi.fn(), updateAttempt: vi.fn() }));
 vi.mock("@/lib/auth/authorization", () => ({ requireStudent: mocks.auth }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { student: { findUnique: mocks.student }, $transaction: mocks.transaction } }));
+vi.mock("@/lib/mastery/mastery-service", () => ({ refreshStudentMastery: mocks.refreshMastery }));
 import { parseQuestionSnapshot, saveAssessmentAnswer, startAssessmentAttempt, submitAssessmentAttempt, type QuestionSnapshot } from "./attempt-service";
 
 const snapshot = (patch: Partial<QuestionSnapshot> = {}): QuestionSnapshot => ({ version: 1, questionId: "q1", text: "سؤال محفوظ", type: "MULTIPLE_CHOICE", points: 2,
@@ -99,6 +100,7 @@ describe("submitAssessmentAttempt", () => {
     mocks.existing.mockResolvedValue(submission([{ id: "ans1", assessmentQuestionId: "aq1", answerPayload: { optionId: "o1" } }, { id: "ans2", assessmentQuestionId: "aq2", answerPayload: { optionId: "o2" } }]));
     const result = await submitAssessmentAttempt("attempt-1");
     expect(result).toMatchObject({ earnedPoints: 2, totalPoints: 5, percentage: 40, correctCount: 1, questionCount: 2, status: "GRADED" });
+    expect(mocks.refreshMastery).toHaveBeenCalledWith(tx, "student-1");
     expect(result.questionResults.map(r => [r.correct, r.awardedPoints])).toEqual([[true, 2], [false, 0]]);
     expect(mocks.updateAttempt).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "GRADED", score: 2, maxScore: 5 }) }));
   });
@@ -126,7 +128,7 @@ describe("submitAssessmentAttempt", () => {
     expect(mocks.assessment).not.toHaveBeenCalled();
   });
   it("locks before grading and rejects repeat submit", async () => {
-    mocks.existing.mockResolvedValue(submission([])); await submitAssessmentAttempt("attempt-1"); expect(mocks.lock).toHaveBeenCalledOnce();
+    mocks.existing.mockResolvedValue(submission([])); await submitAssessmentAttempt("attempt-1"); expect(mocks.lock).toHaveBeenCalledTimes(2);
     mocks.existing.mockResolvedValue({ ...submission([]), status: "GRADED" }); await expect(submitAssessmentAttempt("attempt-1")).rejects.toMatchObject({ code: "attempt_submitted" });
   });
   it("rejects IDOR without grading", async () => { mocks.existing.mockResolvedValue({ ...submission([]), studentId: "student-2" }); await expect(submitAssessmentAttempt("attempt-1")).rejects.toMatchObject({ code: "attempt_not_found" }); expect(mocks.updateAttempt).not.toHaveBeenCalled(); });
