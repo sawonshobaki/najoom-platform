@@ -286,6 +286,7 @@ model Teacher {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   sections TeacherSection[]
+  lessonPlans TeacherLessonPlan[]
 
   @@index([isActive])
   @@map("teachers")
@@ -377,6 +378,7 @@ model Lesson {
   assignments        Assignment[]
   resources          Resource[]
   lessonResources    LessonResource[]
+  teacherPlans       TeacherLessonPlan[]
 
   @@unique([unitId, sortOrder])
   @@index([unitId])
@@ -1284,4 +1286,18 @@ model TeacherSection {
   @@id([teacherId, sectionId])
   @@index([sectionId])
   @@map("teacher_sections")
+}
+
+model TeacherLessonPlan {
+  teacherId String
+  lessonId  String
+  fields    Json
+  updatedAt DateTime @updatedAt
+
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  @@id([teacherId, lessonId])
+  @@index([lessonId])
+  @@map("teacher_lesson_plans")
 }
