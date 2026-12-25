@@ -17,8 +17,8 @@ function studentScope(userId: string) {
 const kinds = ["ASSESS", "REMEDIAL", "CORE", "ENRICHMENT"] as const;
 type Kind = typeof kinds[number];
 const instructions: Record<Kind, string> = {
-  ASSESS: "اطرحي سؤالًا قصيرًا عن المفهوم واجمعي أدلة إضافية قبل تحديد النشاط.",
-  REMEDIAL: "راجعي المفهوم بمثال محسوس، ثم اطلبي تفسيرًا جديدًا للتحقق من الفهم.",
+  ASSESS: "أجيبي عن سؤال قصير تختاره معلمتكِ حول المفهوم، واشرحي كيف توصلتِ إلى إجابتكِ.",
+  REMEDIAL: "راجعي المفهوم باستخدام مثال محسوس، ثم اشرحيه بكلماتكِ الخاصة.",
   CORE: "طبقي المفهوم في موقف مألوف واشرحي سبب الإجابة.",
   ENRICHMENT: "طبقي المفهوم في موقف جديد، وقارني النتائج وقدمي تفسيرًا مدعومًا بالأدلة.",
 };
@@ -109,4 +109,26 @@ export async function listStudentInterventionActivities() {
   return rows.filter(row => row.sectionId === row.targetStudent?.currentSectionId &&
     row.targetStudent?.currentSection?.teachers.some(membership => membership.teacher.userId === row.createdById && membership.teacher.isActive))
     .map(({ id, title, steps }) => ({ id, title, steps }));
+}
+
+export async function editInterventionDraft(planId: string, activity: string) {
+  const teacher = await requireTeacher();
+  const description = activity.trim();
+  if (!planId || planId.length > 128 || !description || description.length > 2000) return false;
+  return prisma.$transaction(async tx => {
+    const plan = await tx.remedialPlan.findFirst({
+      where: { id: planId, createdById: teacher.id, targetType: "STUDENT", status: "DRAFT",
+        targetStudent: studentScope(teacher.id),
+        section: { isActive: true, teachers: { some: { teacher: { userId: teacher.id, isActive: true } } } } },
+      select: { sectionId: true, targetStudent: { select: { currentSectionId: true } },
+        steps: { select: { id: true, activityType: true } } },
+    });
+    if (!plan || !plan.sectionId || plan.sectionId !== plan.targetStudent?.currentSectionId ||
+        plan.steps.length !== 1 || !kinds.includes(plan.steps[0].activityType as Kind)) return false;
+    const changed = await tx.remedialPlanStep.updateMany({
+      where: { id: plan.steps[0].id, planId, plan: { status: "DRAFT", createdById: teacher.id } },
+      data: { description },
+    });
+    return changed.count === 1;
+  }, { isolationLevel: "Serializable" });
 }
