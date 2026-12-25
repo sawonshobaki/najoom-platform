@@ -9,6 +9,7 @@ const heading = "mb-4 text-lg font-bold text-[var(--najoom-navy)]";
 const linkClass = "break-words rounded-lg text-sm font-semibold text-[var(--najoom-navy)] underline underline-offset-4 focus-visible:outline-2";
 const actions = [
   ["/admin/students", "إدارة الطالبات"],
+  ["/admin/mastery", "متابعة الإتقان"],
   ["/admin/curriculum", "إدارة المنهج"],
   ["/admin/questions", "بنك الأسئلة"],
   ["/admin/assessments", "الاختبارات"],
