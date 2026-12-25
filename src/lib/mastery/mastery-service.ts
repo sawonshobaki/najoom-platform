@@ -29,6 +29,15 @@ const masterySelect = {
   concept: { select: { title: true, lesson: { select: { title: true } } } },
 } satisfies Prisma.StudentConceptMasterySelect;
 
+// Rebuild all historical evidence for a single active student on demand.
+// The existing transaction lock makes this safe alongside grading.
+export async function rebuildStudentMastery(studentId: string) {
+  await prisma.$transaction(tx => refreshStudentMastery(tx, studentId), {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+    timeout: 30000,
+  });
+}
+
 export async function getStudentMastery() {
   const user = await requireStudent();
   return prisma.studentConceptMastery.findMany({
