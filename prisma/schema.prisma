@@ -270,6 +270,8 @@ model Student {
   pointEvents PointEvent[]
   points      StudentPoints?
   badges      StudentBadge[]
+  squareLikes SquareLike[]
+  squareVotes SquareVote[]
 
   @@map("students")
 }
@@ -287,6 +289,7 @@ model Teacher {
 
   sections TeacherSection[]
   lessonPlans TeacherLessonPlan[]
+  squarePosts SquarePost[]
 
   @@index([isActive])
   @@map("teachers")
@@ -324,6 +327,7 @@ model Section {
   resources     Resource[]
 
   teachers TeacherSection[]
+  squarePosts SquarePost[]
 
   @@unique([gradeId, name])
   @@map("sections")
@@ -1300,4 +1304,63 @@ model TeacherLessonPlan {
   @@id([teacherId, lessonId])
   @@index([lessonId])
   @@map("teacher_lesson_plans")
+}
+
+enum SquarePostKind {
+  TEXT
+  IMAGE
+  POLL
+}
+
+model SquarePost {
+  id String @id @default(cuid())
+  teacherId String
+  sectionId String
+  kind SquarePostKind
+  body String
+  imageBytes Bytes?
+  imageMime String?
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  options SquareOption[]
+  likes SquareLike[]
+  votes SquareVote[]
+  @@index([sectionId, createdAt, id])
+  @@index([teacherId, createdAt])
+  @@map("square_posts")
+}
+
+model SquareOption {
+  postId String
+  position Int
+  text String
+  post SquarePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  votes SquareVote[]
+  @@id([postId, position])
+  @@map("square_options")
+}
+
+model SquareLike {
+  postId String
+  studentId String
+  post SquarePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@id([postId, studentId])
+  @@index([studentId])
+  @@map("square_likes")
+}
+
+model SquareVote {
+  postId String
+  studentId String
+  position Int
+  post SquarePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  option SquareOption @relation(fields: [postId, position], references: [postId, position], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@id([postId, studentId])
+  @@index([postId, position])
+  @@index([studentId])
+  @@map("square_votes")
 }
