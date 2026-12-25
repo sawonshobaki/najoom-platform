@@ -8,6 +8,7 @@ export default function TeacherHomePage() {
           <h1 className="mt-2 text-2xl font-bold text-[var(--najoom-navy)] sm:text-3xl">مرحبًا بكِ في مساحة المعلمة</h1>
           <p className="mt-3 leading-7 text-slate-600">تابعي إتقان المفاهيم في الشعب المخصصة لكِ، وراجعي مقترحات الدعم والإثراء.</p>
           <Link href="/teacher/mastery" className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-3 font-medium text-[var(--najoom-navy)]">متابعة إتقان الطالبات</Link>
+          <Link href="/teacher/interventions" className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-3 font-medium">أنشطة الدعم والإثراء</Link>
         </section>
       </div>
     </main>
