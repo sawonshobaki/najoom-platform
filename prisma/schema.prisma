@@ -285,6 +285,8 @@ model Teacher {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  sections TeacherSection[]
+
   @@index([isActive])
   @@map("teachers")
 }
@@ -319,6 +321,8 @@ model Section {
 
   remedialPlans RemedialPlan[]
   resources     Resource[]
+
+  teachers TeacherSection[]
 
   @@unique([gradeId, name])
   @@map("sections")
@@ -1270,4 +1274,14 @@ model LoginThrottle {
   @@index([blockedUntil])
   @@index([updatedAt])
   @@map("login_throttles")
+}
+
+model TeacherSection {
+  teacherId String
+  sectionId String
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  @@id([teacherId, sectionId])
+  @@index([sectionId])
+  @@map("teacher_sections")
 }
