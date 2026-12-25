@@ -1,10 +1,11 @@
 import "server-only";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { requireAdmin, requireStudent } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/db/prisma";
 import { calculateConceptMastery } from "./mastery-calculation";
 
 export async function refreshStudentMastery(tx: Prisma.TransactionClient, studentId: string) {
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "students" WHERE "id" = ${studentId} FOR UPDATE`);
   const answers = await tx.assessmentAnswer.findMany({
     where: { attempt: { studentId, status: "GRADED", submittedAt: { not: null } }, isCorrect: { not: null } },
     select: { isCorrect: true, attempt: { select: { submittedAt: true } },
