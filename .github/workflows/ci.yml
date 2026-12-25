@@ -48,3 +48,69 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+
+  dashboard-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: najoom_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d najoom_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/najoom_ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Prepare isolated database
+        run: |
+          npx prisma generate --config prisma7.config.ts
+          npx prisma migrate deploy --config prisma7.config.ts
+      - name: Install browser test tooling outside the project
+        run: |
+          npm install --prefix "$RUNNER_TEMP/najoom-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/najoom-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_PACKAGE=$RUNNER_TEMP/najoom-browser/node_modules/playwright/package.json" >> "$GITHUB_ENV"
+      - name: Build application
+        run: npm run build
+      - name: Check authenticated dashboard at mobile and desktop sizes
+        run: |
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          export LOGIN_THROTTLE_HMAC_SECRET="$(openssl rand -hex 32)"
+          npm run start -- --hostname 127.0.0.1 > "$RUNNER_TEMP/najoom-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/login >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/login >/dev/null
+          npx tsx scripts/ci/dashboard-browser.mjs
+      - name: Upload dashboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-screenshots
+          path: artifacts/dashboard/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Show application logs on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/najoom-server.log" || true
