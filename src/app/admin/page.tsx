@@ -28,7 +28,7 @@ export default async function AdminHomePage() {
   const recentPending = data.recentAssignments.filter(item => item.ungradedCount > 0);
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[var(--najoom-bg)] px-4 py-6 sm:px-6 sm:py-8">
+    <main dir="rtl" className="min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <header className={panel}>
           <p className="text-sm font-medium text-[var(--najoom-gold)]">منصة نجوم</p>
