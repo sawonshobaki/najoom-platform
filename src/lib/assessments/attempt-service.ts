@@ -117,6 +117,7 @@ export async function saveAssessmentAnswer(attemptIdInput: string, assessmentQue
   const assessmentQuestionId = validAttemptId(assessmentQuestionIdInput);
   const { optionId } = validateAnswerRequest(input);
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "assessment_attempts" WHERE "id" = ${attemptId} FOR UPDATE`);
     const attempt = await tx.assessmentAttempt.findUnique({ where: { id: attemptId }, select: {
       id: true, studentId: true, status: true, assessment: { select: { questions: { where: { id: assessmentQuestionId }, select: { id: true, questionSnapshot: true } } } },
     } });
