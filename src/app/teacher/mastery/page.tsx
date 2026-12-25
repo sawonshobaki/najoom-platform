@@ -26,6 +26,7 @@ export default async function TeacherMasteryPage() {
               <p className="break-words">{row.concept.title} — {row.concept.lesson.title}</p>
               <p><bdi>{Math.round(row.masteryScore * 100)}%</bdi> · {row.correctCount} من {row.attemptsCount} إجابات صحيحة</p>
               <p className="mt-2 font-medium">{labels[row.recommendation]}</p>
+              <Link href={"/teacher/interventions?mastery=" + encodeURIComponent(row.id)} className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-3">إعداد نشاط</Link>
             </li>
           ))}
         </ul>
