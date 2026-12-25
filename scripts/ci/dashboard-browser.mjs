@@ -33,7 +33,7 @@ async function seedSession(role, username) {
   return { user, token };
 }
 
-async function checkDashboard(browser, token, state, labels) {
+async function checkDashboard(browser, token, state, labels, route = "/admin", absent = []) {
   for (const width of widths) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "ar-JO" });
     try {
@@ -41,13 +41,14 @@ async function checkDashboard(browser, token, state, labels) {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
-      const response = await page.goto(base + "/admin", { waitUntil: "networkidle" });
-      await assert(response?.status() === 200 && new URL(page.url()).pathname === "/admin", "Admin dashboard failed to load");
+      const response = await page.goto(base + route, { waitUntil: "networkidle" });
+      await assert(response?.status() === 200 && new URL(page.url()).pathname === route, "Dashboard failed to load: " + route);
       const main = page.locator("main");
       await main.waitFor();
       await assert(await main.getAttribute("dir") === "rtl", "Missing RTL direction");
       const bodyText = await main.innerText();
       for (const label of labels) await assert(bodyText.includes(label), "Missing: " + label);
+      for (const label of absent) await assert(!bodyText.includes(label), "Unexpected: " + label);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       await assert(!overflow, "Horizontal overflow: " + state + " at " + width);
       await assert(errors.length === 0, errors.join("; "));
@@ -88,6 +89,21 @@ try {
   await prisma.student.create({ data: { userId: another.user.id, studentCode: "ci_s2", fullName: "طالبة تجريبية ثانية", currentSectionId: section.id } });
   const assessment = await prisma.assessment.create({ data: { title: "اختبار تركيب الخلية", type: "QUIZ", status: "PUBLISHED", gradeId: grade.id, lessonId: lesson.id, durationSeconds: 0, createdById: admin.user.id } });
   await prisma.assessmentAttempt.create({ data: { assessmentId: assessment.id, studentId: profile.id, status: "GRADED", score: 4, maxScore: 5, submittedAt: new Date() } });
+  const concept = await prisma.concept.create({ data: { lessonId: lesson.id, title: "مفهوم تجريبي" } });
+  await checkDashboard(browser, student.token, "mastery-student-empty", ["لا توجد نتائج كافية بعد"], "/student/mastery");
+  await checkDashboard(browser, admin.token, "mastery-admin-empty", ["لا توجد بيانات إتقان بعد"], "/admin/mastery");
+  await prisma.studentConceptMastery.create({ data: { studentId: profile.id, conceptId: concept.id, masteryScore: 0.8, attemptsCount: 5, correctCount: 4, incorrectCount: 1, confidenceScore: 1 } });
+  await checkDashboard(browser, student.token, "mastery-student", ["مفهوم تجريبي", "80%"], "/student/mastery");
+  await checkDashboard(browser, another.token, "mastery-other-student", ["لا توجد نتائج كافية بعد"], "/student/mastery", ["مفهوم تجريبي"]);
+  await checkDashboard(browser, admin.token, "mastery-admin", ["مفهوم تجريبي", "80%", "طالبة تجريبية"], "/admin/mastery");
+  const restricted = await browser.newContext();
+  try {
+    await restricted.addCookies([{ name: "najoom_session", value: student.token, url: base }]);
+    const page = await restricted.newPage();
+    await page.goto(base + "/admin/mastery");
+    await page.waitForURL(url => url.pathname !== "/admin/mastery" && url.pathname !== "/dashboard");
+    await assert(new URL(page.url()).pathname !== "/admin/mastery", "Student must not access admin mastery");
+  } finally { await restricted.close(); }
   const assignment = await prisma.assignment.create({ data: { title: "واجب تركيب الخلية", gradeId: grade.id, lessonId: lesson.id, externalUrl: "https://example.org/ci", weekNumber: 2, status: "PUBLISHED", createdById: admin.user.id } });
   await prisma.assignmentGrade.create({ data: { assignmentId: assignment.id, studentId: profile.id, score: 0, gradedById: admin.user.id } });
   await checkDashboard(browser, admin.token, "populated", ["اختبار تركيب الخلية", "واجب تركيب الخلية", "الصف السادس", "80%", "تم التقييم: 1", "بانتظار التقييم: 1"]);
