@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getInterventionDraftContext, listTeacherInterventionPlans } from "@/lib/mastery/intervention-plan-service";
-import { saveDraft, approveDraft } from "./actions";
+import { saveDraft, approveDraft, updateDraft } from "./actions";
 
 const labels = { ASSESS: "تقييم إضافي", REMEDIAL: "دعم علاجي", CORE: "نشاط أساسي", ENRICHMENT: "إثراء" } as const;
 export default async function InterventionsPage({ searchParams }: { searchParams: Promise<{ mastery?: string; result?: string }> }) {
@@ -12,6 +12,7 @@ export default async function InterventionsPage({ searchParams }: { searchParams
     <h1 className="text-2xl font-bold">أنشطة الدعم والإثراء</h1>
     <p>راجعي النشاط قبل اعتماده. لا يغيّر النشاط علامات الطالبة.</p>
     {result === "draft" && <p role="status">حُفظت المسودة. لم تُرسل للطالبة.</p>}
+    {result === "edited" && <p role="status">تم حفظ تعديلات المسودة.</p>}
     {result === "approved" && <p role="status">تم اعتماد النشاط.</p>}
     {result === "invalid" && <p role="alert">تعذر تنفيذ الطلب. تحققي من البيانات والصلاحيات.</p>}
     {mastery && !context && <p role="alert">المفهوم المطلوب غير متاح.</p>}
@@ -35,6 +36,13 @@ export default async function InterventionsPage({ searchParams }: { searchParams
       <h3 className="break-words font-bold">{plan.targetStudent?.fullName} — {plan.title}</h3>
       <p>{plan.status === "DRAFT" ? "مسودة خاصة" : "معتمدة"}</p>
       {plan.steps.map((step, index) => <p key={index} className="whitespace-pre-wrap break-words py-2">{step.description}</p>)}
+      {plan.status === "DRAFT" && plan.steps.length === 1 && <form action={updateDraft} className="my-3 space-y-2">
+        <input type="hidden" name="planId" value={plan.id}/>
+        <label className="block">تعديل تعليمات النشاط
+          <textarea name="activity" required maxLength={2000} rows={4} defaultValue={plan.steps[0].description} className="mt-2 block w-full rounded-lg border border-slate-300 p-3"/>
+        </label>
+        <button className="min-h-11 rounded-xl border border-slate-300 px-4 py-2">حفظ التعديلات</button>
+      </form>}
       {plan.status === "DRAFT" && <form action={approveDraft}>
         <input type="hidden" name="planId" value={plan.id}/>
         <button className="min-h-11 rounded-xl border border-slate-300 px-4 py-2">اعتماد وإرسال للطالبة</button>
