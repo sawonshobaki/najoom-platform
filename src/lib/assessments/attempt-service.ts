@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { requireStudent } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/db/prisma";
+import { refreshStudentMastery } from "@/lib/mastery/mastery-service";
 import { validAttemptId, validateAnswerRequest } from "./attempt-validation";
 
 type SnapshotOption = { optionId: string; text: string; sortOrder: number; isCorrect: boolean };
@@ -169,8 +170,10 @@ export async function submitAssessmentAttempt(attemptIdInput: string) {
         questionResults.push({ assessmentQuestionId: item.id, answered: Boolean(optionId), correct: isCorrect, awardedPoints, points: snapshot.points,
           correctOption: { id: correctOption.optionId, text: correctOption.text } });
       }
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "students" WHERE "id" = ${student.id} FOR UPDATE`);
       const submittedAt = new Date();
       await tx.assessmentAttempt.update({ where: { id: attempt.id }, data: { status: "GRADED", submittedAt, score: earnedPoints, maxScore: totalPoints } });
+      await refreshStudentMastery(tx, student.id);
       return { attemptId: attempt.id, assessmentId: attempt.assessment.id, title: attempt.assessment.title, status: "GRADED" as const,
         submittedAt, earnedPoints, totalPoints, percentage: totalPoints ? Math.round((earnedPoints / totalPoints) * 10000) / 100 : 0,
         correctCount: questionResults.filter(result => result.correct).length, questionCount: questionResults.length, questionResults };
