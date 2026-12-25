@@ -21,6 +21,7 @@ export default async function StudentHomePage() {
       </header>
 
       <nav aria-label="روابط سريعة" className="grid gap-3 sm:grid-cols-2">
+        <Link href="/student/activities" className="flex min-h-14 items-center justify-center rounded-2xl border border-[var(--najoom-blue)] bg-white px-5 py-3 font-semibold">أنشطتي التعليمية</Link>
         <Link href="/student/mastery" className="flex min-h-14 items-center justify-center rounded-2xl border border-[var(--najoom-blue)] bg-white px-5 py-3 font-semibold">إتقان المفاهيم</Link>
         <Link href="/student/assignments" className="flex min-h-14 items-center justify-center rounded-2xl bg-[var(--najoom-navy)] px-5 py-3 font-semibold text-white">الواجبات</Link>
         <Link href="#available-assessments" className="flex min-h-14 items-center justify-center rounded-2xl border border-[var(--najoom-blue)] bg-white px-5 py-3 font-semibold">الاختبارات المتاحة</Link>
