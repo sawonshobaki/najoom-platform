@@ -2,6 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client.ts";
 
@@ -92,7 +93,21 @@ try {
   const concept = await prisma.concept.create({ data: { lessonId: lesson.id, title: "مفهوم تجريبي" } });
   await checkDashboard(browser, student.token, "mastery-student-empty", ["لا توجد نتائج كافية بعد"], "/student/mastery");
   await checkDashboard(browser, admin.token, "mastery-admin-empty", ["لا توجد بيانات إتقان بعد"], "/admin/mastery");
-  await prisma.studentConceptMastery.create({ data: { studentId: profile.id, conceptId: concept.id, masteryScore: 0.8, attemptsCount: 5, correctCount: 4, incorrectCount: 1, confidenceScore: 1 } });
+  const historical = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { assessmentId_studentId: { assessmentId: assessment.id, studentId: profile.id } } });
+  for (let i = 0; i < 5; i++) {
+    const question = await prisma.question.create({ data: { text: "سؤال تجريبي " + i, type: "TRUE_FALSE", difficulty: "EASY", lessonId: lesson.id, conceptId: concept.id, createdById: admin.user.id, status: "APPROVED" } });
+    const item = await prisma.assessmentQuestion.create({ data: { assessmentId: assessment.id, questionId: question.id, sortOrder: i + 1 } });
+    await prisma.assessmentAnswer.create({ data: { attemptId: historical.id, assessmentQuestionId: item.id, answerPayload: { optionId: "fixture" }, isCorrect: i < 4, awardedPoints: i < 4 ? 1 : 0 } });
+  }
+  execFileSync("npm", ["run", "mastery:rebuild"], { stdio: "inherit" });
+  await assert(await prisma.studentConceptMastery.count() === 0, "Dry run must not write mastery");
+  for (let i = 0; i < 2; i++) {
+    execFileSync("npm", ["run", "mastery:rebuild", "--", "--apply"], { stdio: "inherit" });
+    const result = await prisma.studentConceptMastery.findUniqueOrThrow({ where: { studentId_conceptId: { studentId: profile.id, conceptId: concept.id } } });
+    await assert(result.attemptsCount === 5 && result.correctCount === 4 && result.masteryScore === 0.8, "Historical rebuild must be accurate and repeatable");
+  }
+  const unchanged = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { id: historical.id } });
+  await assert(unchanged.score === 4 && unchanged.maxScore === 5, "Historical marks must remain unchanged");
   await checkDashboard(browser, student.token, "mastery-student", ["مفهوم تجريبي", "80%"], "/student/mastery");
   await checkDashboard(browser, another.token, "mastery-other-student", ["لا توجد نتائج كافية بعد"], "/student/mastery", ["مفهوم تجريبي"]);
   await checkDashboard(browser, admin.token, "mastery-admin", ["مفهوم تجريبي", "80%", "طالبة تجريبية"], "/admin/mastery");
